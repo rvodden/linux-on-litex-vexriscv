@@ -1,0 +1,51 @@
+From: Richard Vodden <richard@vodden.com>
+Subject: [PATCH] lib/utils/serial: litex-uart: 32-bit accessors and TX ack
+
+Two of the three fixes from Dolu1990's litex-uart patch remain un-upstreamed;
+the RX event ack landed in v1.5.1, these did not.
+
+LiteX CSRs are 32-bit registers on a 32-bit CSR bus. uart_base is a u32 *, so
+the byte offsets are already correct, but readb/writeb issue byte-width bus
+accesses that a 32-bit-only CSR bridge need not honour. Use readl/writel.
+
+The TX event pending bit is also never acknowledged. In polling mode OpenSBI
+does not care, but it leaves a stale pending TX event behind for the kernel's
+liteuart driver, which does use interrupts.
+
+Signed-off-by: Richard Vodden <richard@vodden.com>
+---
+--- a/lib/utils/serial/litex-uart.c
++++ b/lib/utils/serial/litex-uart.c
+@@ -20,26 +20,28 @@
+ #define UART_REG_EV_PENDING	4
+ #define UART_REG_EV_ENABLE	5
+ 
++#define UART_EV_TX		0x1
+ #define UART_EV_RX		0x2
+ 
+ /* clang-format on */
+ 
+ static volatile u32 *uart_base;
+ 
+-static u8 get_reg(u8 reg)
++static u32 get_reg(u32 reg)
+ {
+-	return readb(uart_base + reg);
++	return readl(uart_base + reg);
+ }
+ 
+-static void set_reg(u8 reg, u8 val)
++static void set_reg(u32 reg, u32 val)
+ {
+-	writeb(val, uart_base + reg);
++	writel(val, uart_base + reg);
+ }
+ 
+ static void litex_uart_putc(char ch)
+ {
+ 	while (get_reg(UART_REG_TXFULL));
+ 	set_reg(UART_REG_RXTX, ch);
++	set_reg(UART_REG_EV_PENDING, UART_EV_TX); /* ack. char written */
+ }
+ 
+ static int litex_uart_getc(void)
