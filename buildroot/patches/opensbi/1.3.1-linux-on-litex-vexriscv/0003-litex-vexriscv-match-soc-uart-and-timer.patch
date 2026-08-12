@@ -1,0 +1,44 @@
+From: Richard Vodden <richard@vodden.com>
+Subject: [PATCH] platform/litex/vexriscv: match the generated SoC's UART and timer
+
+The LiteX/VexRiscv platform hardcodes its console address. LiteX assigns CSR
+bases alphabetically, so the UART's address moves whenever the set of
+peripherals changes. On an ax7035 SoC with Ethernet, SD card and DDR the map is
+
+    buttons 0xf0000000  ctrl    0xf0000800  ddrphy  0xf0001000
+    ethmac  0xf0001800  ethphy  0xf0002000  ident   0xf0002800
+    leds    0xf0003000  sdcard  0xf0003800  sdram   0xf0004000
+    timer0  0xf0004800  uart    0xf0005000
+
+so the previous 0xf0001000 now lands on the DDR PHY control registers. Writing
+console characters there produces no output and risks disturbing DRAM
+calibration.
+
+The mtimer frequency is likewise hardcoded to 100MHz while the SoC runs at
+50MHz; the generated device tree's timebase-frequency is authoritative and says
+0x2faf080 (50000000).
+
+Both values should really be read from the FDT rather than compiled in - the
+platform already links fdt_helper - but that is a larger change. This keeps the
+existing shape and corrects the constants for the SoC we generate.
+
+Signed-off-by: Richard Vodden <richard@vodden.com>
+---
+ platform/litex/vexriscv/platform.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+--- a/platform/litex/vexriscv/platform.c
++++ b/platform/litex/vexriscv/platform.c
+@@ -20,11 +20,11 @@
+ 
+ #define VEX_DEFAULT_HART_COUNT	8
+ #define VEX_DEFAULT_PLATFORM_FEATURES	SBI_PLATFORM_HAS_MFAULTS_DELEGATION
+-#define VEX_DEFAULT_UART_ADDR	0xf0001000
++#define VEX_DEFAULT_UART_ADDR	0xf0005000
+ #define VEX_DEFAULT_PLIC_ADDR	0xf0c00000
+ #define VEX_DEFAULT_PLIC_NUM_SOURCES	4
+ #define VEX_DEFAULT_CLINT_ADDR	0xF0010000
+-#define VEX_DEFAULT_ACLINT_MTIMER_FREQ	100000000
++#define VEX_DEFAULT_ACLINT_MTIMER_FREQ	50000000
+ #define VEX_DEFAULT_ACLINT_MSWI_ADDR	\
+ 		(VEX_DEFAULT_CLINT_ADDR + CLINT_MSWI_OFFSET)
+ #define VEX_DEFAULT_ACLINT_MTIMER_ADDR	\
