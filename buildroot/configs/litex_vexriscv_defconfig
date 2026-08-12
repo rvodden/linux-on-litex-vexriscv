@@ -24,11 +24,19 @@ BR2_RISCV_ABI_ILP32=y
 BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/patches"
 
 # GCC
+# Requires buildroot <= 2026.05.x; gcc 13.x was removed in the 2026.08 cycle.
 BR2_GCC_VERSION_13_X=y
+
+# Build acceleration
+BR2_CCACHE=y
+BR2_ENABLE_LTO=y
 
 # System
 BR2_TARGET_GENERIC_GETTY=y
 BR2_TARGET_GENERIC_GETTY_PORT="console"
+BR2_TARGET_GENERIC_HOSTNAME="hopper"
+BR2_TARGET_GENERIC_ISSUE="Welcome to Hopper!"
+BR2_SYSTEM_DHCP="eth0"
 
 # Filesystem
 BR2_TARGET_ROOTFS_CPIO=y
@@ -39,23 +47,32 @@ BR2_TARGET_ROOTFS_EXT2_4=y
 # Image
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/board/litex_vexriscv/post-image.sh"
 
-# Kernel header version
-BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_9=y
+# Kernel header version. MUST track BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE above.
+# BR2_KERNEL_HEADERS_AS_KERNEL=y (the kconfig default) builds the headers package
+# at the kernel's version, while this symbol declares the series the toolchain is
+# built against. support/scripts/check-kernel-headers.sh compares the two and
+# aborts the build if they disagree:
+#   "Incorrect selection of kernel headers: expected 6.9.x, got 6.12.x"
+# Bumping it rebuilds glibc and gcc-final against the new UAPI (~25 min).
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_12=y
 
 # Kernel (mainline + patches set)
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
-BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.9"
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.12"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/board/litex_vexriscv/linux.config"
 BR2_LINUX_KERNEL_IMAGE=y
 
 # Bootloader (opensbi)
+# The litex/vexriscv platform exists only on the litex-hub fork; it was never
+# upstreamed. The repo version must stay in sync with the directory name under
+# patches/opensbi/ or the patches are silently skipped.
 BR2_TARGET_OPENSBI=y
-BR2_TARGET_OPENSBI_CUSTOM_GIT=y
-BR2_TARGET_OPENSBI_CUSTOM_REPO_URL="https://github.com/litex-hub/opensbi.git"
-BR2_TARGET_OPENSBI_CUSTOM_REPO_VERSION="1.3.1-linux-on-litex-vexriscv"
-BR2_TARGET_OPENSBI_PLAT="litex/vexriscv"
+BR2_TARGET_OPENSBI_CUSTOM_VERSION=y
+BR2_TARGET_OPENSBI_CUSTOM_VERSION_VALUE="1.9"
+BR2_TARGET_OPENSBI_PLAT_EXT=y
+BR2_TARGET_OPENSBI_PLAT_EXT_DIR="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/board/litex_vexriscv/opensbi-platform/vexriscv"
 BR2_TARGET_OPENSBI_INSTALL_DYNAMIC_IMG=n
 
 # Rootfs customisation
@@ -67,7 +84,18 @@ BR2_PACKAGE_HOST_GENIMAGE=y
 BR2_PACKAGE_HOST_MTOOLS=y
 
 # Extra packages
-BR2_PACKAGE_PPPD=y
+BR2_PACKAGE_LINUX_TOOLS_GPIO=y
+BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_NANO=y
+# Removed 2026-08-12 to shrink the initramfs (24MB -> ~8MB); the decompression
+# of the gzipped cpio was costing ~21s of boot time on a 50MHz rv32.
+#   BR2_PACKAGE_FILE   - usr/share/misc/magic.mgc alone is 10.2MB (43% of rootfs)
+#   BR2_PACKAGE_PPPD   - selects OpenSSL: libcrypto 4.5MB + libssl 1.0MB + pppd 398KB
+#   BR2_PACKAGE_DHCPCD - redundant with busybox udhcpc (BR2_SYSTEM_DHCP), and was
+#                        failing anyway for want of CONFIG_UNIX in the kernel
+#BR2_PACKAGE_FILE=y
+#BR2_PACKAGE_PPPD=y
+#BR2_PACKAGE_DHCPCD=y
 #BR2_PACKAGE_DHRYSTONE_OPT=y
 #BR2_PACKAGE_MICROPYTHON=y
 #BR2_PACKAGE_SPIDEV_TEST=y
