@@ -128,6 +128,18 @@ class Ax7020(Board):
             "ps_ddr",
         })
 
+class Ax7035(Board):
+    def __init__(self):
+        from litex_boards.targets import alinx_ax7035
+        Board.__init__(self, alinx_ax7035.BaseSoC, soc_capabilities={
+            # Communication
+            "serial",
+            "ethernet",
+            # GPIOs
+            "leds",
+            "buttons",
+        })
+
 # NeTV2 support ------------------------------------------------------------------------------------
 
 class NeTV2(Board):
