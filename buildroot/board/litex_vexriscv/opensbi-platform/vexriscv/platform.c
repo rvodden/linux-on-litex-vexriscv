@@ -22,6 +22,7 @@
 #define VEX_DEFAULT_PLATFORM_FEATURES	SBI_PLATFORM_HAS_MFAULTS_DELEGATION
 #define VEX_DEFAULT_UART_ADDR	0xf0005000
 #define VEX_DEFAULT_PLIC_ADDR	0xf0c00000
+#define VEX_DEFAULT_PLIC_SIZE	0x400000
 #define VEX_DEFAULT_PLIC_NUM_SOURCES	4
 #define VEX_DEFAULT_CLINT_ADDR	0xF0010000
 #define VEX_DEFAULT_ACLINT_MTIMER_FREQ	50000000
@@ -40,13 +41,16 @@
  *	plic_warm_irqchip_init(&plic, hartid * 2, hartid * 2 + 1)
  * call computed: M context = 2 * hart, S context = 2 * hart + 1.
  *
- * Note .size is deliberately left 0, matching the 1.5.1 behaviour that boots
- * today; plic_cold_irqchip_init() passes it to sbi_domain_root_add_memrange().
- * Setting it correctly is a separate change - see TODO.md.
+ * .size had been left unset (0) ever since the fork; plic_cold_irqchip_init()
+ * passes it to sbi_domain_root_add_memrange(), so the PLIC was never actually
+ * registered as an MMIO region of the root domain. 0x400000 is what the SoC
+ * really maps - both the DTB (reg = <0xf0c00000 0x400000>) and csr.csv
+ * (memory_region,plic,0xf0c00000,4194304,io) agree.
  */
 static struct plic_data plic = {
 	.unique_id = 0,			/* 1.9 added this; we have one PLIC */
 	.addr = VEX_DEFAULT_PLIC_ADDR,
+	.size = VEX_DEFAULT_PLIC_SIZE,
 	.num_src = VEX_DEFAULT_PLIC_NUM_SOURCES,
 	.context_map = {
 		[0] = { 0,  1  },
