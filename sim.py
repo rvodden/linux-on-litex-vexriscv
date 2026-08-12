@@ -105,7 +105,7 @@ class SoCLinux(SoCCore):
         # SDRAM ------------------------------------------------------------------------------------
         sdram_clk_freq   = int(100e6) # FIXME: use 100MHz timings
         sdram_module_cls = getattr(litedram_modules, sdram_module)
-        sdram_rate       = "1:{}".format(sdram_module_nphases[sdram_module_cls.memtype])
+        sdram_rate       = "1:1"
         sdram_module     = sdram_module_cls(sdram_clk_freq, sdram_rate)
         phy_settings     = get_sdram_phy_settings(
             memtype    = sdram_module.memtype,
