@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Florent Kermarrec <florent@enjoy-digital.fr>
+Date: Thu, 18 Jun 2026 17:42:00 +0200
+Subject: [PATCH] tty: serial: liteuart: fix IRQ cleanup and polling fallback
+
+Linux 6.9 already has LiteUART IRQ support, but a few details are unsafe:
+
+- stop_rx() always deletes the polling timer even when the port is IRQ driven.
+- the polling fallback passes struct uart_port to an IRQ helper that expects
+  struct liteuart_port.
+- free_irq() uses a different dev_id than request_irq().
+
+Fix these so IRQ-backed and polling LiteUART ports use matching setup and
+teardown paths.
+
+Signed-off-by: Florent Kermarrec <florent@enjoy-digital.fr>
+---
+ drivers/tty/serial/liteuart.c | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/tty/serial/liteuart.c b/drivers/tty/serial/liteuart.c
+--- a/drivers/tty/serial/liteuart.c
++++ b/drivers/tty/serial/liteuart.c
+@@ -84,8 +84,10 @@ static void liteuart_stop_rx(struct uart_port *port)
+ {
+ 	struct liteuart_port *uart = to_liteuart_port(port);
+ 
+-	/* just delete timer */
+-	del_timer(&uart->timer);
++	if (port->irq)
++		liteuart_update_irq_reg(port, false, EV_RX);
++	else
++		del_timer(&uart->timer);
+ }
+ 
+ static void liteuart_rx_chars(struct uart_port *port)
+@@ -157,7 +160,7 @@ static void liteuart_timer(struct timer_list *t)
+ 	struct liteuart_port *uart = from_timer(uart, t, timer);
+ 	struct uart_port *port = &uart->port;
+ 
+-	liteuart_interrupt(0, port);
++	liteuart_interrupt(0, uart);
+ 	mod_timer(&uart->timer, jiffies + uart_poll_timeout(port));
+ }
+ 
+@@ -217,7 +220,7 @@ static void liteuart_shutdown(struct uart_port *port)
+ 	uart_port_unlock_irqrestore(port, flags);
+ 
+ 	if (port->irq)
+-		free_irq(port->irq, port);
++		free_irq(port->irq, uart);
+ 	else
+ 		del_timer_sync(&uart->timer);
+ }
