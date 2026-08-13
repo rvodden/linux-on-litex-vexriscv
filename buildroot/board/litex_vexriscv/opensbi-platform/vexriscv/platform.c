@@ -20,7 +20,17 @@
 
 #define VEX_DEFAULT_HART_COUNT	8
 #define VEX_DEFAULT_PLATFORM_FEATURES	SBI_PLATFORM_HAS_MFAULTS_DELEGATION
-#define VEX_DEFAULT_UART_ADDR	0xf0005000
+/*
+ * LiteX allocates CSR bases ALPHABETICALLY, so this address moves whenever the
+ * peripheral set changes. Adding the QSPI flash (csr "spiflash") inserted a
+ * block between "sdram" and "timer0", shifting uart 0xf0005000 -> 0xf0005800.
+ * Left stale, OpenSBI writes console characters into whatever now occupies the
+ * old address (timer0 here) and hangs silently before printing anything.
+ *
+ * Cross-check against build/<board>/csr.csv after ANY change to the SoC's
+ * peripherals. The durable fix is to read this from the FDT - see TODO.md.
+ */
+#define VEX_DEFAULT_UART_ADDR	0xf0005800
 #define VEX_DEFAULT_PLIC_ADDR	0xf0c00000
 #define VEX_DEFAULT_PLIC_SIZE	0x400000
 #define VEX_DEFAULT_PLIC_NUM_SOURCES	4
@@ -89,16 +99,41 @@ static struct aclint_mtimer_data mtimer = {
  */
 static int vex_early_init(bool cold_boot)
 {
+	const void *fdt;
+	unsigned long uart_addr = VEX_DEFAULT_UART_ADDR;
+	uint64_t addr;
 	int rc;
 
 	if (!cold_boot)
 		return 0;
 
 	/*
+	 * Take the UART address and the timer frequency from the device tree
+	 * rather than the compile-time defaults above.
+	 *
+	 * This matters because LiteX allocates CSR bases ALPHABETICALLY, so
+	 * adding or removing any peripheral shifts every later one. A stale
+	 * VEX_DEFAULT_UART_ADDR means OpenSBI writes console characters into
+	 * whatever now sits at the old address and hangs with no output at all
+	 * - the hardest possible failure to diagnose, since it happens before
+	 * anything can be printed. The defaults are kept only as a fallback for
+	 * the case where we are handed no usable FDT.
+	 *
+	 * fdt_get_address() is safe here: sbi_domain_init() populates
+	 * root.next_arg1 before sbi_platform_early_init() is called.
+	 */
+	fdt = fdt_get_address();
+	if (fdt) {
+		/* The helper validates the FDT and returns < 0 on error. */
+		if (!fdt_parse_compat_addr(fdt, &addr, "litex,liteuart"))
+			uart_addr = (unsigned long)addr;
+	}
+
+	/*
 	 * OpenSBI 1.6 removed the .console_init platform hook; platforms now
 	 * bring the console up from early_init, as platform/template does.
 	 */
-	rc = litex_uart_init(VEX_DEFAULT_UART_ADDR);
+	rc = litex_uart_init(uart_addr);
 	if (rc)
 		return rc;
 
@@ -142,6 +177,21 @@ static int vex_irqchip_init(void)
  */
 static int vex_timer_init(void)
 {
+	const void *fdt;
+	unsigned long freq;
+
+	/*
+	 * The frequency must be taken from the FDT *here*, not in early_init:
+	 * sbi_init() calls sbi_timer_init() (and therefore this hook) BEFORE
+	 * sbi_platform_early_init(), so anything early_init writes to
+	 * mtimer.mtime_freq is too late - aclint_mtimer_cold_init() has already
+	 * consumed it. fdt_get_address() is valid by now because
+	 * sbi_domain_init() populates root.next_arg1 earlier still.
+	 */
+	fdt = fdt_get_address();
+	if (fdt && !fdt_parse_timebase_frequency(fdt, &freq) && freq)
+		mtimer.mtime_freq = freq;
+
 	/* Timer has no reference */
 	return aclint_mtimer_cold_init(&mtimer, NULL);
 }
