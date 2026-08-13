@@ -24,8 +24,10 @@ BR2_RISCV_ABI_ILP32=y
 BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/patches"
 
 # GCC
-# Requires buildroot <= 2026.05.x; gcc 13.x was removed in the 2026.08 cycle.
-BR2_GCC_VERSION_13_X=y
+# Set explicitly rather than relying on the default: buildroot 2026.05.1
+# defaults to 14.x (package/gcc/Config.in.host), so simply dropping the old
+# BR2_GCC_VERSION_13_X would silently land on 14, not 15.
+BR2_GCC_VERSION_15_X=y
 
 # Build acceleration
 BR2_CCACHE=y
