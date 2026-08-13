@@ -135,6 +135,8 @@ class Ax7035(Board):
             # Communication
             "serial",
             "ethernet",
+            # Storage
+            "spiflash",
             # GPIOs
             "leds",
             "buttons",
