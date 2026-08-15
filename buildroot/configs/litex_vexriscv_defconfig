@@ -88,6 +88,9 @@ BR2_PACKAGE_HOST_MTOOLS=y
 # Extra packages
 BR2_PACKAGE_LINUX_TOOLS_GPIO=y
 BR2_PACKAGE_DROPBEAR=y
+# i2c-tools: i2cdetect/i2cget/i2cdump, for bus-level debugging of the
+# LM75 and the 24LC04 EEPROM. Small (~100KB).
+BR2_PACKAGE_I2C_TOOLS=y
 BR2_PACKAGE_NANO=y
 # Removed 2026-08-12 to shrink the initramfs (24MB -> ~8MB); the decompression
 # of the gzipped cpio was costing ~21s of boot time on a 50MHz rv32.
