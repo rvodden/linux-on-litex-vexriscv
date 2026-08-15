@@ -128,6 +128,38 @@ class Ax7020(Board):
             "ps_ddr",
         })
 
+# AX7035B support ---------------------------------------------------------------------------------
+
+class Ax7035(Board):
+    # I2C, XADC and the 7-segment display are target options rather than soc_capabilities: the
+    # "i2c" capability maps to soc.add_i2c(), which SoCCore does not provide (only the Zynq CPU
+    # classes do).
+    soc_kwargs = {
+        "with_jtagbone"   : True,
+        "with_i2c"        : True,
+        "with_i2c_eeprom" : True,
+        "with_xadc"       : True,
+        "with_seven_seg"  : True,
+    }
+    def __init__(self):
+        from litex_boards.targets import alinx_ax7035
+        Board.__init__(self, alinx_ax7035.BaseSoC, soc_capabilities={
+            # Communication
+            "serial",
+            "ethernet",
+            # Storage
+            "spiflash",
+            "sdcard",
+            # GPIOs
+            "leds",
+            # The four user keys. make.py has no mapping for this; the target adds them itself as
+            # a GPIOIn named "switches", which is the CSR base litex_json2dts_linux looks for.
+            "buttons",
+            # Video. The terminal and the framebuffer are mutually exclusive (both drive phy.sink),
+            # so choosing the framebuffer gives up the on-screen BIOS banner and boot log.
+            "framebuffer",
+        })
+
 # NeTV2 support ------------------------------------------------------------------------------------
 
 class NeTV2(Board):
