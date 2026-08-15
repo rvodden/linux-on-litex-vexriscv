@@ -52,10 +52,14 @@ BR2_LINUX_KERNEL_IMAGE=y
 
 # Bootloader (opensbi)
 BR2_TARGET_OPENSBI=y
-BR2_TARGET_OPENSBI_CUSTOM_GIT=y
-BR2_TARGET_OPENSBI_CUSTOM_REPO_URL="https://github.com/litex-hub/opensbi.git"
-BR2_TARGET_OPENSBI_CUSTOM_REPO_VERSION="1.3.1-linux-on-litex-vexriscv"
-BR2_TARGET_OPENSBI_PLAT="litex/vexriscv"
+# Stock OpenSBI, with the litex/vexriscv platform supplied out-of-tree: that
+# platform exists only on the litex-hub fork and was never upstreamed. The
+# version value must stay in sync with the directory name under patches/opensbi/
+# or the patches are silently skipped.
+BR2_TARGET_OPENSBI_CUSTOM_VERSION=y
+BR2_TARGET_OPENSBI_CUSTOM_VERSION_VALUE="1.9"
+BR2_TARGET_OPENSBI_PLAT_EXT=y
+BR2_TARGET_OPENSBI_PLAT_EXT_DIR="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/board/litex_vexriscv/opensbi-platform/vexriscv"
 BR2_TARGET_OPENSBI_INSTALL_DYNAMIC_IMG=n
 
 # Rootfs customisation
