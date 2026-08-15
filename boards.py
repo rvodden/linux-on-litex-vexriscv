@@ -129,6 +129,11 @@ class Ax7020(Board):
         })
 
 class Ax7035(Board):
+    # Note: NOT the "i2c" soc_capability. make.py maps that to soc.add_i2c(),
+    # which does not exist on SoCCore in current LiteX (only on the Zynq CPU
+    # classes), so it would raise AttributeError. Pass the target's own option
+    # instead.
+    soc_kwargs = {"with_i2c": True, "with_xadc": True, "with_seven_seg": True}
     def __init__(self):
         from litex_boards.targets import alinx_ax7035
         Board.__init__(self, alinx_ax7035.BaseSoC, soc_capabilities={
@@ -136,10 +141,37 @@ class Ax7035(Board):
             "serial",
             "ethernet",
             # Storage
-            "spiflash",
+            #
+            # "spiflash" is DISABLED 2026-08-14. With the video framebuffer present, the BIOS hangs
+            # deterministically in spiflash_read_id_register() -- confirmed across a cold boot, and
+            # across SPI clock 12.5 MHz / 5 MHz / 5 MHz + extra_latency=1. The video *terminal*
+            # build boots fine with flash at 12.5 MHz, so the correlation is with the framebuffer's
+            # presence, not with any SPI setting. Mechanism still unexplained; see the flash-init
+            # section in TODO.md.
+            #
+            # Nothing currently depends on it: we netboot, and the flash is not reachable from Linux
+            # anyway (litex-spiflash's register map is stale -- task 12 -- and /dev/mtd0 never
+            # appears on an initramfs boot). The QSPI flash is independently proven working, so this
+            # is a deferral rather than a loss. Re-enable by uncommenting.
+            #
+            # Lighter alternative worth trying before a full re-enable: keep the peripheral but pass
+            # with_master=False to add_spi_flash(). The BIOS's hanging code is all inside
+            # `#ifdef CSR_SPIFLASH_MASTER_CS_ADDR`, so dropping just the master interface skips it
+            # while keeping memory-mapped reads.
+            #
+            # "spiflash",
             # GPIOs
             "leds",
             "buttons",
+            # Video. The terminal proved the TMDS path (picture on first load, 2026-08-14), so we
+            # are now on the framebuffer: a real display Linux can draw into via /dev/fb0, rather
+            # than a hardware mirror of the UART.
+            #
+            # NOTE the two are mutually exclusive -- both drive phy.sink and LiteX has no mux -- so
+            # switching here DELIBERATELY gives up the on-screen BIOS banner and boot log.
+            # CONFIG_FRAMEBUFFER_CONSOLE is deliberately left unset: the monitor stays blank until
+            # something writes to /dev/fb0, which is exactly what makes it testable.
+            "framebuffer",
         })
 
 # NeTV2 support ------------------------------------------------------------------------------------
