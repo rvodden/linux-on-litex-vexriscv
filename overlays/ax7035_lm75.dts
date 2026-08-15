@@ -1,0 +1,40 @@
+/*
+ * ALINX AX7035B - on-board LM75 temperature sensor (manual part 16).
+ *
+ * litex_json2dts_linux.py generates the "litex,i2c" bus node but has no notion
+ * of what is attached to it, so the sensor has to be described separately. This
+ * overlay does that, which is what makes it come up automatically at boot --
+ * without it the only way to reach the chip is
+ *
+ *     echo lm75 0x48 > /sys/bus/i2c/devices/i2c-0/new_device
+ *
+ * which is a userspace instantiation and does NOT survive a reboot.
+ *
+ * Address 0x48: A0-A2 are strapped low on this board, confirmed against the
+ * schematic and by probing -- the chip ACKs at 0x48 and nowhere else.
+ *
+ * NOTE the bus has no pull-up resistors on the board; the FPGA supplies them
+ * via Misc("PULLUP TRUE") in platforms/alinx_ax7035.py. Without that this node
+ * still probes "successfully" but every register reads 0.
+ *
+ * Applied via:  ./make.py --board=ax7035 ... --fdtoverlays overlays/ax7035_lm75.dtbo
+ * Rebuild with: dtc -@ -I dts -O dtb -o overlays/ax7035_lm75.dtbo overlays/ax7035_lm75.dts
+ *
+ * make.py:391 passes the overlay list as compile_dts()'s `symbols` argument, so
+ * the base DTB is compiled with -@ automatically whenever an overlay is used --
+ * which is what lets &i2c0 resolve here.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&i2c0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	lm75@48 {
+		compatible = "national,lm75";
+		reg = <0x48>;
+		status = "okay";
+	};
+};

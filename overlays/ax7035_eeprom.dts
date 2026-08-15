@@ -1,0 +1,43 @@
+/*
+ * ALINX AX7035B - on-board 24LC04 EEPROM (manual part 14).
+ *
+ * The i2c1 *bus* node comes from litex_json2dts_linux.py, which emits one node per i2c<N> CSR
+ * base. The *chip* cannot: json2dts derives the device tree from csr.json, which describes the
+ * SoC and not what is soldered to its buses, and there is no hook to supply that. So the bus
+ * belongs in json2dts and the device belongs here -- the same split the LM75 overlay uses.
+ *
+ * Address 0x50 is the 24LC04 default with A1/A2 strapped low, confirmed with i2cdetect -y 1.
+ *
+ * A 24LC04 is 4 Kbit = 512 bytes and uses one address byte, so the block-select
+ * bit lives in the device address: it answers on BOTH 0x50 and 0x51. That is
+ * expected, not a second chip, and the at24 driver handles it from the
+ * "atmel,24c04" compatible -- do not add a second node for 0x51.
+ *
+ * Unlike the LM75 bus, this one has REAL pull-ups on the board (R81/R82, 4.7k
+ * on the schematic), so the platform deliberately does NOT apply
+ * Misc("PULLUP TRUE") to these pins.
+ *
+ * CONFIG_EEPROM_AT24=y is already set in buildroot/board/litex_vexriscv/linux.config,
+ * so no kernel rebuild is needed. Once bound, the contents appear at:
+ *
+ *     /sys/bus/i2c/devices/1-0050/eeprom
+ *
+ * Applied via:  ./make.py --board=ax7035 ... \
+ *                   --fdtoverlays "overlays/ax7035_lm75.dtbo overlays/ax7035_eeprom.dtbo"
+ * Rebuild with: dtc -@ -I dts -O dtb -o overlays/ax7035_eeprom.dtbo overlays/ax7035_eeprom.dts
+ */
+
+/dts-v1/;
+/plugin/;
+
+&i2c1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	eeprom@50 {
+		compatible = "atmel,24c04";
+		reg = <0x50>;
+		pagesize = <16>;
+		status = "okay";
+	};
+};

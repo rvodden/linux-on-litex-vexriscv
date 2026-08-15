@@ -1,0 +1,71 @@
+/*
+ * ALINX AX7035B - the four user keys (manual part 20) as input events.
+ *
+ * litex_json2dts_linux.py emits the "litex,gpio" input node for the CSR base named "switches" with
+ * status = "disabled" (it does the same for "leds"), so the node exists and nothing binds to it.
+ * This overlay enables it and hangs a gpio-keys child off it.
+ *
+ * Referencing &switches rather than writing a gpio@<addr> node here is deliberate: the CSR map
+ * moves whenever a peripheral is added, so an overlay carrying its own address would silently
+ * point at the wrong peripheral. The label keeps the address coming from csr.json.
+ *
+ * Needs CONFIG_KEYBOARD_GPIO_POLLED and CONFIG_INPUT_EVDEV, both set in linux.config.
+ *
+ * Applied via:  ./make.py --board=ax7035 ... \
+ *                   --fdtoverlays "overlays/ax7035_lm75.dtbo overlays/ax7035_eeprom.dtbo overlays/ax7035_switches.dtbo"
+ * Rebuild with: dtc -@ -I dts -O dtb -o overlays/ax7035_switches.dtbo overlays/ax7035_switches.dts
+ */
+
+/dts-v1/;
+/plugin/;
+
+&switches {
+	status = "okay";
+};
+
+/ {
+	fragment@100 {
+		target-path = "/";
+		__overlay__ {
+			/*
+			 * Keycodes are F1-F4 on purpose: they are harmless. KEY_POWER, KEY_SUSPEND and
+			 * friends are acted on by userspace, so a stray press would shut the board down.
+			 *
+			 * GPIO_ACTIVE_LOW (flag 1): the keys pull to ground through a 1k series resistor
+			 * against a 10k pull-up to 3.3V (R58-R61), so an idle line reads high. That is also
+			 * why the platform adds no FPGA pull-ups to these pins.
+			 *
+			 * Polled rather than interrupt-driven. switches_interrupt is routed, but an
+			 * interrupt that never fires makes gpio-keys silently dead, and 50 ms is fine for
+			 * keys; drop poll-interval and switch to gpio-keys once the IRQ is confirmed in
+			 * /proc/interrupts.
+			 */
+			gpio-keys {
+				compatible = "gpio-keys-polled";
+				poll-interval = <50>;
+				autorepeat;
+
+				key-0 {
+					label = "user-key-0";
+					gpios = <&switches 0 1>;
+					linux,code = <59>;	/* KEY_F1 */
+				};
+				key-1 {
+					label = "user-key-1";
+					gpios = <&switches 1 1>;
+					linux,code = <60>;	/* KEY_F2 */
+				};
+				key-2 {
+					label = "user-key-2";
+					gpios = <&switches 2 1>;
+					linux,code = <61>;	/* KEY_F3 */
+				};
+				key-3 {
+					label = "user-key-3";
+					gpios = <&switches 3 1>;
+					linux,code = <62>;	/* KEY_F4 */
+				};
+			};
+		};
+	};
+};
